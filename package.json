@@ -1,0 +1,26 @@
+{
+  "name": "weekly-summary-generator",
+  "version": "1.0.0",
+  "description": "Generate weekly summaries from time tracking PDFs",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "pdf",
+    "parser",
+    "time-tracking",
+    "summary"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "multer": "^2.0.2",
+    "pdf-parse": "^1.1.1",
+    "pdfkit": "^0.13.0"
+  }
+}

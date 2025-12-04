@@ -1,0 +1,172 @@
+import { generateWeeklySummary } from './summaryGenerator.js';
+
+/**
+ * Generates a markdown summary from weekly data
+ * @param {Array} weeks - Array of week objects
+ * @param {Object} options - Configuration options
+ * @returns {string} Markdown formatted summary
+ */
+export function generateMarkdown(weeks, options = {}) {
+  const { includeDailySummaries = true } = options;
+
+  let markdown = '# Weekly Work Summary\n\n';
+  markdown += `Generated on: ${new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  })}\n\n`;
+  markdown += '---\n\n';
+
+  if (weeks.length === 0) {
+    markdown += '*No work entries found.*\n';
+    return markdown;
+  }
+
+  weeks.forEach((week, index) => {
+    markdown += generateWeekSection(week, index, includeDailySummaries);
+  });
+
+  // Add overall summary
+  markdown += generateOverallSummary(weeks);
+
+  return markdown;
+}
+
+/**
+ * Generates markdown for a single week
+ * @param {Object} week - Week object
+ * @param {number} index - Week index
+ * @param {boolean} includeDailySummaries - Whether to include daily summaries
+ * @returns {string} Markdown section
+ */
+function generateWeekSection(week, index, includeDailySummaries) {
+  let section = '';
+
+  const startDate = formatDate(week.startDate);
+  const endDate = formatDate(week.endDate);
+
+  section += `## Week ${index + 1}: ${startDate} - ${endDate}\n\n`;
+
+  // Combined weekly summary
+  const weeklySummary = generateWeeklySummary(week);
+
+  if (weeklySummary.bullets.length > 0 || weeklySummary.paragraph) {
+    section += '### Weekly Summary\n\n';
+
+    // Add bullet points
+    weeklySummary.bullets.forEach(bullet => {
+      section += `- ${bullet}\n`;
+    });
+
+    // Add paragraph if exists
+    if (weeklySummary.paragraph) {
+      section += `\n${weeklySummary.paragraph}\n`;
+    }
+
+    section += '\n';
+  }
+
+  // Week statistics
+  section += '### Statistics\n\n';
+  section += `- **Total Hours:** ${week.totalHours.toFixed(2)}h\n`;
+  section += `- **Billable Hours:** ${week.billableHours.toFixed(2)}h\n`;
+  section += `- **Non-Billable Hours:** ${week.nonBillableHours.toFixed(2)}h\n`;
+  section += `- **Revenue:** $${week.revenue.toFixed(2)}\n`;
+  section += `- **Total Tasks:** ${week.totalTasks}\n`;
+
+  if (week.projects.length > 0) {
+    section += `- **Projects:** ${week.projects.join(', ')}\n`;
+  }
+
+  section += '\n';
+
+  // Daily breakdown (optional)
+  if (includeDailySummaries) {
+    section += '### Daily Breakdown\n\n';
+  }
+
+  // Sort days within the week (most recent first)
+  const sortedDays = [...week.days].sort((a, b) => b.date - a.date);
+
+  if (includeDailySummaries) {
+    sortedDays.forEach(day => {
+      section += `#### ${day.dayOfWeek}, ${formatDate(day.date)}\n\n`;
+
+      if (day.startTime && day.endTime) {
+        section += `**Time:** ${day.startTime} - ${day.endTime} (${day.totalHours.toFixed(2)}h)\n\n`;
+      }
+
+      if (day.summary) {
+        section += `**Summary:** ${day.summary}\n\n`;
+      }
+
+      section += `**Stats:**\n`;
+      section += `- Billable: ${day.billableHours.toFixed(2)}h\n`;
+      section += `- Non-Billable: ${day.nonBillableHours.toFixed(2)}h\n`;
+      section += `- Revenue: $${day.revenue.toFixed(2)}\n\n`;
+
+      if (day.tasks.length > 0) {
+        section += '**Tasks:**\n\n';
+        day.tasks.forEach(task => {
+          section += `- ${task.name} (${task.duration}) - ${task.project}\n`;
+        });
+        section += '\n';
+      }
+    });
+  }
+
+  section += '---\n\n';
+
+  return section;
+}
+
+/**
+ * Generates overall summary section
+ * @param {Array} weeks - Array of week objects
+ * @returns {string} Markdown section
+ */
+function generateOverallSummary(weeks) {
+  let section = '## Overall Summary\n\n';
+
+  const totalHours = weeks.reduce((sum, week) => sum + week.totalHours, 0);
+  const totalBillable = weeks.reduce((sum, week) => sum + week.billableHours, 0);
+  const totalNonBillable = weeks.reduce((sum, week) => sum + week.nonBillableHours, 0);
+  const totalRevenue = weeks.reduce((sum, week) => sum + week.revenue, 0);
+  const totalTasks = weeks.reduce((sum, week) => sum + week.totalTasks, 0);
+
+  // Collect all unique projects
+  const allProjects = new Set();
+  weeks.forEach(week => {
+    week.projects.forEach(project => allProjects.add(project));
+  });
+
+  section += `- **Total Weeks:** ${weeks.length}\n`;
+  section += `- **Total Hours:** ${totalHours.toFixed(2)}h\n`;
+  section += `- **Total Billable:** ${totalBillable.toFixed(2)}h\n`;
+  section += `- **Total Non-Billable:** ${totalNonBillable.toFixed(2)}h\n`;
+  section += `- **Total Revenue:** $${totalRevenue.toFixed(2)}\n`;
+  section += `- **Total Tasks:** ${totalTasks}\n`;
+
+  if (allProjects.size > 0) {
+    section += `- **Projects Worked On:** ${Array.from(allProjects).join(', ')}\n`;
+  }
+
+  section += '\n---\n\n';
+  section += '*Generated by Weekly Summary Generator*\n';
+
+  return section;
+}
+
+/**
+ * Formats a date object to readable string
+ * @param {Date} date - Date object
+ * @returns {string} Formatted date string
+ */
+function formatDate(date) {
+  return date.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric'
+  });
+}
