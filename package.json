@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "node src/server.js",
     "start": "node src/server.js",
-    "test": "node --test"
+    "check-port": "lsof -i :3000",
+    "stop": "pkill -f 'node src/server.js'",
+    "test": "node test/testParser.js test/sample.pdf"
   },
   "keywords": [
     "pdf",

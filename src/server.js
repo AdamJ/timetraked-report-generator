@@ -157,7 +157,20 @@ app.use((error, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Weekly Summary Generator running on http://localhost:${PORT}`);
   console.log(`Upload your PDF to generate weekly summaries`);
+});
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`Error: Port ${PORT} is already in use.`);
+    console.error('Please either:');
+    console.error('  1. Stop the other process using this port, or');
+    console.error('  2. Set a different port: PORT=3001 npm start');
+    process.exit(1);
+  } else {
+    console.error('Server error:', error);
+    process.exit(1);
+  }
 });

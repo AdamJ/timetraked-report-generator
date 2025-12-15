@@ -4,7 +4,9 @@
       "Bash(npm install)",
       "Bash(npm install:*)",
       "Bash(node test/testParser.js:*)",
-      "Bash(npm start)"
+      "Bash(npm start)",
+      "Bash(lsof:*)",
+      "Bash(kill:*)"
     ],
     "deny": [],
     "ask": []
