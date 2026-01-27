@@ -75,7 +75,6 @@ app.post('/api/upload', upload.single('pdf'), async (req, res) => {
     // Store the parsed data in memory for download requests
     // In production, you'd want to use a proper session store or cache
     app.locals.lastParsedWeeks = weeks;
-
   } catch (error) {
     console.error('Error processing PDF:', error);
     res.status(500).json({
@@ -97,13 +96,29 @@ app.get('/api/download/markdown', (req, res) => {
 
     // Get configuration from query params
     const includeDailySummaries = req.query.includeDailySummaries !== 'false';
+    const includeRevenue = req.query.includeRevenue !== 'false';
+    const includeProjectRate = req.query.includeProjectRate !== 'false';
+    const includeProjects = req.query.includeProjects !== 'false';
+    const includeBillable = req.query.includeBillable !== 'false';
+    const includeNonBillable = req.query.includeNonBillable !== 'false';
 
-    const markdown = generateMarkdown(weeks, { includeDailySummaries });
+    const markdown = generateMarkdown(weeks, {
+      includeDailySummaries,
+      includeStats: {
+        revenue: includeRevenue,
+        projectRate: includeProjectRate,
+        projects: includeProjects,
+        billable: includeBillable,
+        nonBillable: includeNonBillable
+      }
+    });
 
     res.setHeader('Content-Type', 'text/markdown');
-    res.setHeader('Content-Disposition', 'attachment; filename="weekly-summary.md"');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="weekly-summary.md"'
+    );
     res.send(markdown);
-
   } catch (error) {
     console.error('Error generating markdown:', error);
     res.status(500).json({
@@ -125,14 +140,30 @@ app.get('/api/download/pdf', (req, res) => {
 
     // Get configuration from query params
     const includeDailySummaries = req.query.includeDailySummaries !== 'false';
+    const includeRevenue = req.query.includeRevenue !== 'false';
+    const includeProjectRate = req.query.includeProjectRate !== 'false';
+    const includeProjects = req.query.includeProjects !== 'false';
+    const includeBillable = req.query.includeBillable !== 'false';
+    const includeNonBillable = req.query.includeNonBillable !== 'false';
 
-    const pdfDoc = generatePDF(weeks, { includeDailySummaries });
+    const pdfDoc = generatePDF(weeks, {
+      includeDailySummaries,
+      includeStats: {
+        revenue: includeRevenue,
+        projectRate: includeProjectRate,
+        projects: includeProjects,
+        billable: includeBillable,
+        nonBillable: includeNonBillable
+      }
+    });
 
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'attachment; filename="weekly-summary.pdf"');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="weekly-summary.pdf"'
+    );
 
     pdfDoc.pipe(res);
-
   } catch (error) {
     console.error('Error generating PDF:', error);
     res.status(500).json({
@@ -162,7 +193,7 @@ const server = app.listen(PORT, () => {
   console.log(`Upload your PDF to generate weekly summaries`);
 });
 
-server.on('error', (error) => {
+server.on('error', error => {
   if (error.code === 'EADDRINUSE') {
     console.error(`Error: Port ${PORT} is already in use.`);
     console.error('Please either:');

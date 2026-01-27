@@ -310,6 +310,30 @@
           </label>
         </div>
 
+        <div style="margin-bottom: 20px;">
+          <div style="font-size:14px; color:#666; margin-bottom:8px;">Statistics options</div>
+          <label style="display:flex; align-items:center; gap:10px; font-size:14px; color:#666;">
+            <input type="checkbox" id="optRevenue" checked style="width:18px; height:18px;">
+            <span>Include revenue</span>
+          </label>
+          <label style="display:flex; align-items:center; gap:10px; font-size:14px; color:#666;">
+            <input type="checkbox" id="optProjectRate" checked style="width:18px; height:18px;">
+            <span>Include project $/hr in project names</span>
+          </label>
+          <label style="display:flex; align-items:center; gap:10px; font-size:14px; color:#666;">
+            <input type="checkbox" id="optProjects" checked style="width:18px; height:18px;">
+            <span>Include projects list</span>
+          </label>
+          <label style="display:flex; align-items:center; gap:10px; font-size:14px; color:#666;">
+            <input type="checkbox" id="optBillable" checked style="width:18px; height:18px;">
+            <span>Include billable hours</span>
+          </label>
+          <label style="display:flex; align-items:center; gap:10px; font-size:14px; color:#666;">
+            <input type="checkbox" id="optNonBillable" checked style="width:18px; height:18px;">
+            <span>Include non-billable hours</span>
+          </label>
+        </div>
+
         <div class="download-buttons">
           <button class="button" onclick="downloadMarkdown()">
             📝 Download as Markdown
@@ -401,6 +425,12 @@
       const weekList = document.getElementById('weekList');
       weekList.innerHTML = '';
 
+      const showRevenue = document.getElementById('optRevenue').checked;
+      const showProjectRate = document.getElementById('optProjectRate').checked;
+      const showProjects = document.getElementById('optProjects') ? document.getElementById('optProjects').checked : true;
+      const showBillable = document.getElementById('optBillable').checked;
+      const showNonBillable = document.getElementById('optNonBillable').checked;
+
       data.weeks.forEach((week, index) => {
         const weekItem = document.createElement('div');
         weekItem.className = 'week-item';
@@ -408,14 +438,35 @@
         const startDate = new Date(week.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
         const endDate = new Date(week.endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
+        // Build stats HTML respecting options
+        const parts = [];
+        parts.push(`<div class="week-stat">⏱️ ${week.totalHours.toFixed(2)}h total</div>`);
+        if (showRevenue && typeof week.revenue === 'number') {
+          parts.push(`<div class="week-stat">💰 $${week.revenue.toFixed(2)} revenue</div>`);
+        }
+        parts.push(`<div class="week-stat">✅ ${week.totalTasks} tasks</div>`);
+        parts.push(`<div class="week-stat">📅 ${week.daysCount} days</div>`);
+        if (showBillable && typeof week.billableHours === 'number') {
+          parts.push(`<div class="week-stat">📈 ${week.billableHours.toFixed(2)}h billable</div>`);
+        }
+        if (showNonBillable && typeof week.nonBillableHours === 'number') {
+          parts.push(`<div class="week-stat">🔁 ${week.nonBillableHours.toFixed(2)}h non-billable</div>`);
+        }
+
+        // Projects list: optionally strip project $/hr suffix or hide entirely
+        let projectsText = '';
+        if (showProjects && Array.isArray(week.projects) && week.projects.length) {
+          const projects = week.projects.map(p => {
+            if (!showProjectRate) return p.replace(/\s*\(\$[^)]*\/hr\)/, '');
+            return p;
+          });
+          projectsText = `<div style="margin-top:8px; color:#444; font-size:13px">Projects: ${projects.join(', ')}</div>`;
+        }
+
         weekItem.innerHTML = `
           <div class="week-header">Week ${index + 1}: ${startDate} - ${endDate}</div>
-          <div class="week-stats">
-            <div class="week-stat">⏱️ ${week.totalHours.toFixed(2)}h total</div>
-            <div class="week-stat">💰 $${week.revenue.toFixed(2)} revenue</div>
-            <div class="week-stat">✅ ${week.totalTasks} tasks</div>
-            <div class="week-stat">📅 ${week.daysCount} days</div>
-          </div>
+          <div class="week-stats">${parts.join('')}</div>
+          ${projectsText}
         `;
 
         weekList.appendChild(weekItem);
@@ -436,7 +487,13 @@
     async function downloadMarkdown() {
       try {
         const includeDailySummaries = document.getElementById('includeDailySummaries').checked;
-        const url = `/api/download/markdown?includeDailySummaries=${includeDailySummaries}`;
+        const includeRevenue = document.getElementById('optRevenue').checked;
+        const includeProjectRate = document.getElementById('optProjectRate').checked;
+        const includeProjects = document.getElementById('optProjects') ? document.getElementById('optProjects').checked : true;
+        const includeBillable = document.getElementById('optBillable').checked;
+        const includeNonBillable = document.getElementById('optNonBillable').checked;
+
+        const url = `/api/download/markdown?includeDailySummaries=${includeDailySummaries}&includeRevenue=${includeRevenue}&includeProjectRate=${includeProjectRate}&includeProjects=${includeProjects}&includeBillable=${includeBillable}&includeNonBillable=${includeNonBillable}`;
 
         const response = await fetch(url);
         if (!response.ok) {
@@ -460,7 +517,13 @@
     async function downloadPDF() {
       try {
         const includeDailySummaries = document.getElementById('includeDailySummaries').checked;
-        const url = `/api/download/pdf?includeDailySummaries=${includeDailySummaries}`;
+        const includeRevenue = document.getElementById('optRevenue').checked;
+        const includeProjectRate = document.getElementById('optProjectRate').checked;
+        const includeProjects = document.getElementById('optProjects') ? document.getElementById('optProjects').checked : true;
+        const includeBillable = document.getElementById('optBillable').checked;
+        const includeNonBillable = document.getElementById('optNonBillable').checked;
+
+        const url = `/api/download/pdf?includeDailySummaries=${includeDailySummaries}&includeRevenue=${includeRevenue}&includeProjectRate=${includeProjectRate}&includeProjects=${includeProjects}&includeBillable=${includeBillable}&includeNonBillable=${includeNonBillable}`;
 
         const response = await fetch(url);
         if (!response.ok) {

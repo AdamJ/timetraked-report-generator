@@ -9,7 +9,7 @@
     "start": "node src/server.js",
     "check-port": "lsof -i :3000",
     "stop": "pkill -f 'node src/server.js'",
-    "test": "node test/testParser.js test/sample.pdf"
+    "test": "node test/testMarkdownSummary.js && node test/testParser.js test/test.pdf"
   },
   "keywords": [
     "pdf",
@@ -22,7 +22,8 @@
   "dependencies": {
     "express": "^4.18.2",
     "multer": "^2.0.2",
-    "pdf-parse": "^1.1.1",
-    "pdfkit": "^0.13.0"
+    "pdf-parse": "^2.4.5",
+    "pdfkit": "^0.13.0",
+    "write-good": "^1.0.0"
   }
 }

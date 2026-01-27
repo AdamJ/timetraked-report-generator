@@ -8,7 +8,16 @@ import { generateWeeklySummary } from './summaryGenerator.js';
  * @returns {PDFDocument} PDF document stream
  */
 export function generatePDF(weeks, options = {}) {
-  const { includeDailySummaries = true } = options;
+  const {
+    includeDailySummaries = true,
+    includeStats = {
+      revenue: true,
+      projectRate: true,
+      projects: true,
+      billable: true,
+      nonBillable: true
+    }
+  } = options;
   const doc = new PDFDocument({
     size: 'LETTER',
     margins: {
@@ -20,29 +29,32 @@ export function generatePDF(weeks, options = {}) {
   });
 
   // Add title
-  doc.fontSize(24)
+  doc
+    .fontSize(24)
     .font('Helvetica-Bold')
     .text('Weekly Work Summary', { align: 'center' });
 
   doc.moveDown(0.5);
 
-  doc.fontSize(10)
+  doc
+    .fontSize(10)
     .font('Helvetica')
-    .text(`Generated on: ${new Date().toLocaleDateString('en-US', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    })}`, { align: 'center' });
+    .text(
+      `Generated on: ${new Date().toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      })}`,
+      { align: 'center' }
+    );
 
   doc.moveDown(1);
   addHorizontalLine(doc);
   doc.moveDown(1);
 
   if (weeks.length === 0) {
-    doc.fontSize(12)
-      .font('Helvetica-Oblique')
-      .text('No work entries found.');
+    doc.fontSize(12).font('Helvetica-Oblique').text('No work entries found.');
     doc.end();
     return doc;
   }
@@ -52,12 +64,12 @@ export function generatePDF(weeks, options = {}) {
     if (index > 0) {
       doc.addPage();
     }
-    addWeekSection(doc, week, index, includeDailySummaries);
+    addWeekSection(doc, week, index, includeDailySummaries, includeStats);
   });
 
   // Add overall summary on new page
   doc.addPage();
-  addOverallSummary(doc, weeks);
+  addOverallSummary(doc, weeks, includeStats);
 
   doc.end();
   return doc;
@@ -70,12 +82,13 @@ export function generatePDF(weeks, options = {}) {
  * @param {number} index - Week index
  * @param {boolean} includeDailySummaries - Whether to include daily summaries
  */
-function addWeekSection(doc, week, index, includeDailySummaries) {
+function addWeekSection(doc, week, index, includeDailySummaries, includeStats) {
   const startDate = formatDate(week.startDate);
   const endDate = formatDate(week.endDate);
 
   // Week header
-  doc.fontSize(18)
+  doc
+    .fontSize(18)
     .font('Helvetica-Bold')
     .text(`Week ${index + 1}: ${startDate} - ${endDate}`);
 
@@ -85,14 +98,11 @@ function addWeekSection(doc, week, index, includeDailySummaries) {
   const weeklySummary = generateWeeklySummary(week);
 
   if (weeklySummary.bullets.length > 0 || weeklySummary.paragraph) {
-    doc.fontSize(12)
-      .font('Helvetica-Bold')
-      .text('Weekly Summary');
+    doc.fontSize(12).font('Helvetica-Bold').text('Weekly Summary');
 
     doc.moveDown(0.5);
 
-    doc.fontSize(10)
-      .font('Helvetica');
+    doc.fontSize(10).font('Helvetica');
 
     // Add bullet points
     weeklySummary.bullets.forEach(bullet => {
@@ -102,10 +112,14 @@ function addWeekSection(doc, week, index, includeDailySummaries) {
       parts.forEach((part, i) => {
         if (i % 2 === 0) {
           // Regular text
-          doc.font('Helvetica').text(isFirst ? `• ${part}` : part, { continued: i < parts.length - 1 });
+          doc.font('Helvetica').text(isFirst ? `• ${part}` : part, {
+            continued: i < parts.length - 1
+          });
         } else {
           // Bold text
-          doc.font('Helvetica-Bold').text(part, { continued: i < parts.length - 1 });
+          doc
+            .font('Helvetica-Bold')
+            .text(part, { continued: i < parts.length - 1 });
         }
         isFirst = false;
       });
@@ -115,11 +129,10 @@ function addWeekSection(doc, week, index, includeDailySummaries) {
     // Add paragraph if exists
     if (weeklySummary.paragraph) {
       doc.moveDown(0.3);
-      doc.font('Helvetica')
-        .text(weeklySummary.paragraph, {
-          width: 500,
-          align: 'left'
-        });
+      doc.font('Helvetica').text(weeklySummary.paragraph, {
+        width: 500,
+        align: 'left'
+      });
       doc.moveDown(0.5);
     }
 
@@ -129,30 +142,30 @@ function addWeekSection(doc, week, index, includeDailySummaries) {
   }
 
   // Week statistics box
-  doc.fontSize(12)
-    .font('Helvetica-Bold')
-    .text('Statistics');
+  doc.fontSize(12).font('Helvetica-Bold').text('Statistics');
 
   doc.moveDown(0.5);
 
-  doc.fontSize(10)
-    .font('Helvetica');
+  doc.fontSize(10).font('Helvetica');
 
-  const statsData = [
-    `Total Hours: ${week.totalHours.toFixed(2)}h`,
-    `Billable Hours: ${week.billableHours.toFixed(2)}h`,
-    `Non-Billable Hours: ${week.nonBillableHours.toFixed(2)}h`,
-    `Revenue: $${week.revenue.toFixed(2)}`,
-    `Total Tasks: ${week.totalTasks}`
-  ];
+  const statsData = [];
+  statsData.push(`Total Hours: ${week.totalHours.toFixed(2)}h`);
+  if (includeStats.billable)
+    statsData.push(`Billable Hours: ${week.billableHours.toFixed(2)}h`);
+  if (includeStats.nonBillable)
+    statsData.push(`Non-Billable Hours: ${week.nonBillableHours.toFixed(2)}h`);
+  if (includeStats.revenue)
+    statsData.push(`Revenue: $${week.revenue.toFixed(2)}`);
+  statsData.push(`Total Tasks: ${week.totalTasks}`);
 
-  if (week.projects.length > 0) {
-    statsData.push(`Projects: ${week.projects.join(', ')}`);
+  if (includeStats.projects && week.projects.length > 0) {
+    const projects = includeStats.projectRate
+      ? week.projects
+      : week.projects.map(p => p.replace(/\s*\(\$[^)]*\/hr\)/, ''));
+    statsData.push(`Projects: ${projects.join(', ')}`);
   }
 
-  statsData.forEach(line => {
-    doc.text(`• ${line}`);
-  });
+  statsData.forEach(line => doc.text(`• ${line}`));
 
   doc.moveDown(1);
   addHorizontalLine(doc);
@@ -160,9 +173,7 @@ function addWeekSection(doc, week, index, includeDailySummaries) {
 
   // Daily breakdown (optional)
   if (includeDailySummaries) {
-    doc.fontSize(14)
-      .font('Helvetica-Bold')
-      .text('Daily Breakdown');
+    doc.fontSize(14).font('Helvetica-Bold').text('Daily Breakdown');
 
     doc.moveDown(0.5);
   }
@@ -176,7 +187,7 @@ function addWeekSection(doc, week, index, includeDailySummaries) {
         doc.addPage();
       }
 
-      addDaySection(doc, day);
+      addDaySection(doc, day, includeStats);
 
       if (dayIndex < sortedDays.length - 1) {
         doc.moveDown(0.5);
@@ -190,24 +201,37 @@ function addWeekSection(doc, week, index, includeDailySummaries) {
  * @param {PDFDocument} doc - PDF document
  * @param {Object} day - Day object
  */
-function addDaySection(doc, day) {
-  doc.fontSize(12)
+function addDaySection(
+  doc,
+  day,
+  includeStats = {
+    revenue: true,
+    projectRate: true,
+    projects: true,
+    billable: true,
+    nonBillable: true
+  }
+) {
+  doc
+    .fontSize(12)
     .font('Helvetica-Bold')
     .text(`${day.dayOfWeek}, ${formatDate(day.date)}`);
 
   doc.moveDown(0.3);
 
-  doc.fontSize(10)
-    .font('Helvetica');
+  doc.fontSize(10).font('Helvetica');
 
   if (day.startTime && day.endTime) {
-    doc.text(`Time: ${day.startTime} - ${day.endTime} (${day.totalHours.toFixed(2)}h)`);
+    doc.text(
+      `Time: ${day.startTime} - ${day.endTime} (${day.totalHours.toFixed(2)}h)`
+    );
   }
 
   doc.moveDown(0.3);
 
   if (day.summary) {
-    doc.font('Helvetica-Bold')
+    doc
+      .font('Helvetica-Bold')
       .text('Summary: ', { continued: true })
       .font('Helvetica')
       .text(day.summary, {
@@ -218,22 +242,31 @@ function addDaySection(doc, day) {
 
   doc.moveDown(0.3);
 
-  doc.font('Helvetica-Bold')
-    .text('Stats:', { continued: false });
+  doc.font('Helvetica-Bold').text('Stats:', { continued: false });
 
-  doc.font('Helvetica')
-    .text(`  • Billable: ${day.billableHours.toFixed(2)}h`)
-    .text(`  • Non-Billable: ${day.nonBillableHours.toFixed(2)}h`)
-    .text(`  • Revenue: $${day.revenue.toFixed(2)}`);
+  if (includeStats.billable)
+    doc
+      .font('Helvetica')
+      .text(`  • Billable: ${day.billableHours.toFixed(2)}h`);
+  if (includeStats.nonBillable)
+    doc
+      .font('Helvetica')
+      .text(`  • Non-Billable: ${day.nonBillableHours.toFixed(2)}h`);
+  if (includeStats.revenue)
+    doc.font('Helvetica').text(`  • Revenue: $${day.revenue.toFixed(2)}`);
 
   if (day.tasks.length > 0) {
     doc.moveDown(0.3);
-    doc.font('Helvetica-Bold')
-      .text('Tasks:');
+    doc.font('Helvetica-Bold').text('Tasks:');
 
     day.tasks.forEach(task => {
-      doc.font('Helvetica')
-        .text(`  • ${task.name} (${task.duration}) - ${task.project}`);
+      const projectName = includeStats.projectRate
+        ? task.project
+        : task.project.replace(/\s*\(\$[^)]*\/hr\)/, '');
+      const suffix = includeStats.projects ? ` - ${projectName}` : '';
+      doc
+        .font('Helvetica')
+        .text(`  • ${task.name} (${task.duration})${suffix}`);
     });
   }
 
@@ -245,16 +278,33 @@ function addDaySection(doc, day) {
  * @param {PDFDocument} doc - PDF document
  * @param {Array} weeks - Array of week objects
  */
-function addOverallSummary(doc, weeks) {
-  doc.fontSize(18)
+function addOverallSummary(
+  doc,
+  weeks,
+  includeStats = {
+    revenue: true,
+    projectRate: true,
+    projects: true,
+    billable: true,
+    nonBillable: true
+  }
+) {
+  doc
+    .fontSize(18)
     .font('Helvetica-Bold')
     .text('Overall Summary', { align: 'center' });
 
   doc.moveDown(1);
 
   const totalHours = weeks.reduce((sum, week) => sum + week.totalHours, 0);
-  const totalBillable = weeks.reduce((sum, week) => sum + week.billableHours, 0);
-  const totalNonBillable = weeks.reduce((sum, week) => sum + week.nonBillableHours, 0);
+  const totalBillable = weeks.reduce(
+    (sum, week) => sum + week.billableHours,
+    0
+  );
+  const totalNonBillable = weeks.reduce(
+    (sum, week) => sum + week.nonBillableHours,
+    0
+  );
   const totalRevenue = weeks.reduce((sum, week) => sum + week.revenue, 0);
   const totalTasks = weeks.reduce((sum, week) => sum + week.totalTasks, 0);
 
@@ -264,20 +314,24 @@ function addOverallSummary(doc, weeks) {
     week.projects.forEach(project => allProjects.add(project));
   });
 
-  doc.fontSize(12)
-    .font('Helvetica');
+  doc.fontSize(12).font('Helvetica');
 
-  const summaryData = [
-    `Total Weeks: ${weeks.length}`,
-    `Total Hours: ${totalHours.toFixed(2)}h`,
-    `Total Billable: ${totalBillable.toFixed(2)}h`,
-    `Total Non-Billable: ${totalNonBillable.toFixed(2)}h`,
-    `Total Revenue: $${totalRevenue.toFixed(2)}`,
-    `Total Tasks: ${totalTasks}`
-  ];
+  const summaryData = [];
+  summaryData.push(`Total Weeks: ${weeks.length}`);
+  summaryData.push(`Total Hours: ${totalHours.toFixed(2)}h`);
+  if (includeStats.billable)
+    summaryData.push(`Total Billable: ${totalBillable.toFixed(2)}h`);
+  if (includeStats.nonBillable)
+    summaryData.push(`Total Non-Billable: ${totalNonBillable.toFixed(2)}h`);
+  if (includeStats.revenue)
+    summaryData.push(`Total Revenue: $${totalRevenue.toFixed(2)}`);
+  summaryData.push(`Total Tasks: ${totalTasks}`);
 
-  if (allProjects.size > 0) {
-    summaryData.push(`Projects Worked On: ${Array.from(allProjects).join(', ')}`);
+  if (includeStats.projects && allProjects.size > 0) {
+    const projects = Array.from(allProjects).map(p =>
+      includeStats.projectRate ? p : p.replace(/\s*\(\$[^)]*\/hr\)/, '')
+    );
+    summaryData.push(`Projects Worked On: ${projects.join(', ')}`);
   }
 
   summaryData.forEach(line => {
@@ -291,7 +345,8 @@ function addOverallSummary(doc, weeks) {
 
   doc.moveDown(0.5);
 
-  doc.fontSize(8)
+  doc
+    .fontSize(8)
     .font('Helvetica-Oblique')
     .text('Generated by Weekly Summary Generator', { align: 'center' });
 }
@@ -302,9 +357,7 @@ function addOverallSummary(doc, weeks) {
  */
 function addHorizontalLine(doc) {
   const y = doc.y;
-  doc.moveTo(50, y)
-    .lineTo(562, y)
-    .stroke();
+  doc.moveTo(50, y).lineTo(562, y).stroke();
 }
 
 /**

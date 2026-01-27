@@ -1,4 +1,16 @@
-import pdfParse from 'pdf-parse';
+// Import pdf-parse in a way that works for both ESM and CommonJS variants.
+// Use top-level dynamic import and prefer `.default` when present.
+let pdfParse;
+try {
+  const mod = await import('pdf-parse');
+  pdfParse = mod && (mod.default || mod);
+} catch (e) {
+  // Fallback to require via createRequire if dynamic import fails
+  const { createRequire } = await import('module');
+  const require = createRequire(import.meta.url);
+  // eslint-disable-next-line global-require
+  pdfParse = require('pdf-parse');
+}
 
 /**
  * Parses time tracking PDF and extracts structured data
@@ -6,8 +18,39 @@ import pdfParse from 'pdf-parse';
  * @returns {Promise<Array>} Array of daily entries
  */
 export async function parsePDF(pdfBuffer) {
-  const data = await pdfParse(pdfBuffer);
-  const text = data.text;
+  let text = '';
+  try {
+    // Support older API where pdfParse is a function: pdfParse(buffer)
+    if (typeof pdfParse === 'function') {
+      const data = await pdfParse(pdfBuffer);
+      text = data && (data.text || data || '');
+    } else if (pdfParse && typeof pdfParse.PDFParse === 'function') {
+      // Newer API provides PDFParse class
+      const Parser = pdfParse.PDFParse;
+      const parser = new Parser({ data: pdfBuffer });
+      const result = await parser.getText();
+      text =
+        (result &&
+          (result.text ||
+            (result.pages && result.pages.map(p => p.text).join('\n\n')))) ||
+        '';
+      try {
+        await parser.destroy();
+      } catch (e) {
+        // ignore cleanup errors
+      }
+    } else {
+      console.error('Unsupported pdf-parse API shape');
+      return [];
+    }
+  } catch (err) {
+    console.error(
+      'PDF parsing failed:',
+      err && err.message ? err.message : err
+    );
+    // Return empty days array on parse failure to avoid unhandled rejections
+    return [];
+  }
 
   // Split by date headers to get individual days
   const days = extractDays(text);
@@ -23,7 +66,10 @@ export async function parsePDF(pdfBuffer) {
 function extractDays(text) {
   const days = [];
 
-  const lines = text.split('\n').map(line => line.trim()).filter(line => line);
+  const lines = text
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line);
 
   let currentDay = null;
   let i = 0;
@@ -32,7 +78,9 @@ function extractDays(text) {
     const line = lines[i];
 
     // Check if this line contains a date
-    const dateMatch = line.match(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s*([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
+    const dateMatch = line.match(
+      /(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s*([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/
+    );
 
     if (dateMatch) {
       // Save previous day if exists
@@ -62,7 +110,9 @@ function extractDays(text) {
 
         // Match: "Started: 08:00 AM Ended: 05:30 PM 9 hours 30 minutes"
         if (nextLine.includes('Started:') && nextLine.includes('Ended:')) {
-          const timeMatch = nextLine.match(/Started:\s*([\d:]+\s*[AP]M)\s+Ended:\s*([\d:]+\s*[AP]M)\s+([\d.]+)\s+hours?/i);
+          const timeMatch = nextLine.match(
+            /Started:\s*([\d:]+\s*[AP]M)\s+Ended:\s*([\d:]+\s*[AP]M)\s+([\d.]+)\s+hours?/i
+          );
           if (timeMatch) {
             currentDay.startTime = timeMatch[1];
             currentDay.endTime = timeMatch[2];
@@ -71,8 +121,13 @@ function extractDays(text) {
 
         // Match: "Total 9.50h Billable: 8.50h Non-billable: 1.00h Revenue: $850.23"
         // Also handle variations with different spacing and casing
-        if (nextLine.includes('Total') && (nextLine.includes('Billable') || nextLine.includes('billable'))) {
-          const totalsMatch = nextLine.match(/Total\s+([\d.]+)h\s+Billable:\s+([\d.]+)h\s+Non-billable:\s+([\d.]+)h\s+Revenue:\s+\$?([\d,]+\.?\d*)/i);
+        if (
+          nextLine.includes('Total') &&
+          (nextLine.includes('Billable') || nextLine.includes('billable'))
+        ) {
+          const totalsMatch = nextLine.match(
+            /Total\s+([\d.]+)h\s+Billable:\s+([\d.]+)h\s+Non-billable:\s+([\d.]+)h\s+Revenue:\s+\$?([\d,]+\.?\d*)/i
+          );
           if (totalsMatch) {
             currentDay.totalHours = parseFloat(totalsMatch[1]);
             currentDay.billableHours = parseFloat(totalsMatch[2]);
@@ -80,7 +135,9 @@ function extractDays(text) {
             currentDay.revenue = parseFloat(totalsMatch[4].replace(/,/g, ''));
           } else {
             // Try alternative pattern with different spacing
-            const altMatch = nextLine.match(/Total[\s:]+([\d.]+)h.*?Billable[\s:]+([\d.]+)h.*?billable[\s:]+([\d.]+)h.*?Revenue[\s:]+\$?([\d,]+\.?\d*)/i);
+            const altMatch = nextLine.match(
+              /Total[\s:]+([\d.]+)h.*?Billable[\s:]+([\d.]+)h.*?billable[\s:]+([\d.]+)h.*?Revenue[\s:]+\$?([\d,]+\.?\d*)/i
+            );
             if (altMatch) {
               currentDay.totalHours = parseFloat(altMatch[1]);
               currentDay.billableHours = parseFloat(altMatch[2]);
@@ -123,16 +180,32 @@ function extractDays(text) {
             const summaryLine = lines[j];
 
             // Stop conditions
-            const isNextDay = summaryLine.match(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s*[A-Za-z]+\s+\d{1,2},\s*\d{4}/);
-            const isTaskTable = summaryLine.includes('Task') || summaryLine.includes('Project') || summaryLine.includes('Start') || summaryLine.includes('End') || summaryLine.includes('Duration');
-            const isTimeInfo = summaryLine.includes('Started:') || summaryLine.includes('Ended:');
-            const isTotalInfo = summaryLine.match(/Total\s+[\d.]+h/) || summaryLine.includes('Billable:') || summaryLine.includes('Revenue:');
+            const isNextDay = summaryLine.match(
+              /(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s*[A-Za-z]+\s+\d{1,2},\s*\d{4}/
+            );
+            const isTaskTable =
+              summaryLine.includes('Task') ||
+              summaryLine.includes('Project') ||
+              summaryLine.includes('Start') ||
+              summaryLine.includes('End') ||
+              summaryLine.includes('Duration');
+            const isTimeInfo =
+              summaryLine.includes('Started:') ||
+              summaryLine.includes('Ended:');
+            const isTotalInfo =
+              summaryLine.match(/Total\s+[\d.]+h/) ||
+              summaryLine.includes('Billable:') ||
+              summaryLine.includes('Revenue:');
 
             if (isNextDay || isTaskTable || isTimeInfo || isTotalInfo) {
               break;
             }
 
-            if (summaryLine && summaryLine !== 'ARCHIVE' && summaryLine !== 'Daily Summary') {
+            if (
+              summaryLine &&
+              summaryLine !== 'ARCHIVE' &&
+              summaryLine !== 'Daily Summary'
+            ) {
               summaryLines.push(summaryLine);
             }
             j++;
@@ -171,7 +244,10 @@ function extractDays(text) {
  */
 function extractTasks(text, dateHeader) {
   const tasks = [];
-  const lines = text.split('\n').map(line => line.trim()).filter(line => line);
+  const lines = text
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line);
 
   // Find the date header position
   let startIdx = -1;
@@ -192,12 +268,20 @@ function extractTasks(text, dateHeader) {
     const line = lines[i];
 
     // Stop if we hit the next day
-    if (i > startIdx && line.match(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s*[A-Za-z]+\s+\d/)) {
+    if (
+      i > startIdx &&
+      line.match(
+        /(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s*[A-Za-z]+\s+\d/
+      )
+    ) {
       break;
     }
 
     // Detect start of task table
-    if ((line.includes('Task') && line.includes('Project')) || line.includes('Start') && line.includes('End')) {
+    if (
+      (line.includes('Task') && line.includes('Project')) ||
+      (line.includes('Start') && line.includes('End'))
+    ) {
       inTaskSection = true;
       continue;
     }
@@ -210,12 +294,20 @@ function extractTasks(text, dateHeader) {
       // Line 4: Duration + value
 
       // Check if this is a task name (not a project line, not a time line)
-      const isProjectLine = line.includes('Product and Design') || line.includes('$100/hr');
+      const isProjectLine =
+        line.includes('Product and Design') || line.includes('$100/hr');
       const isTimeLine = line.match(/^\d{1,2}:\d{2}\s*[AP]M/);
-      const isDurationLine = line.match(/^\d+:\d+$/) || line.match(/^\d+\.\d+h$/);
+      const isDurationLine =
+        line.match(/^\d+:\d+$/) || line.match(/^\d+\.\d+h$/);
       const isValueLine = line.match(/^\$[\d,.]+$/);
 
-      if (!isProjectLine && !isTimeLine && !isDurationLine && !isValueLine && line.length > 2) {
+      if (
+        !isProjectLine &&
+        !isTimeLine &&
+        !isDurationLine &&
+        !isValueLine &&
+        line.length > 2
+      ) {
         // This is likely a task name
         if (currentTask && currentTask.name) {
           tasks.push(currentTask);
@@ -287,9 +379,7 @@ export function groupByWeek(days) {
     saturday.setHours(23, 59, 59, 999);
 
     // Find or create week
-    let week = weeks.find(w =>
-      w.startDate.getTime() === sunday.getTime()
-    );
+    let week = weeks.find(w => w.startDate.getTime() === sunday.getTime());
 
     if (!week) {
       week = {
