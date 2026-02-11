@@ -399,10 +399,26 @@
       formData.append('pdf', file);
 
       try {
+        // Add timeout to fetch (60 seconds for large PDFs)
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 60000);
+
         const response = await fetch('/api/upload', {
           method: 'POST',
-          body: formData
+          body: formData,
+          signal: controller.signal
         });
+
+        clearTimeout(timeoutId);
+
+        // Check if response has content before parsing JSON
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+          throw new Error(
+            `Server returned ${response.status}: Expected JSON but got ${contentType || 'no content-type'}. ` +
+            'The server may have crashed or timed out. Check browser console and server logs.'
+          );
+        }
 
         const data = await response.json();
 
@@ -412,7 +428,18 @@
 
         displayResults(data);
       } catch (err) {
-        showError(err.message);
+        if (err.name === 'AbortError') {
+          showError('Request timeout - PDF processing took too long. Try a smaller file or contact support.');
+        } else if (err.message.includes('JSON')) {
+          showError(
+            'Server error: The server stopped responding during PDF processing. ' +
+            'This usually means the file is too large or the server ran out of memory. ' +
+            'Error: ' + err.message
+          );
+        } else {
+          showError(err.message);
+        }
+        console.error('Upload error details:', err);
       } finally {
         loading.classList.remove('show');
       }

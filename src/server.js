@@ -42,14 +42,30 @@ app.post('/api/upload', upload.single('pdf'), async (req, res) => {
       return res.status(400).json({ error: 'No PDF file uploaded' });
     }
 
-    // Parse the PDF
-    const days = await parsePDF(req.file.buffer);
+    // Log file info for debugging
+    console.log(`Processing PDF: ${req.file.originalname}, size: ${(req.file.size / 1024).toFixed(2)}KB`);
+
+    // Add timeout protection for PDF parsing
+    const parseWithTimeout = (buffer, timeoutMs = 30000) => {
+      return Promise.race([
+        parsePDF(buffer),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('PDF parsing timeout - file may be too large or complex')), timeoutMs)
+        )
+      ]);
+    };
+
+    // Parse the PDF with timeout
+    const days = await parseWithTimeout(req.file.buffer);
 
     if (!days || days.length === 0) {
+      console.log('No valid entries found in PDF');
       return res.status(400).json({
         error: 'No valid entries found in PDF. Please check the PDF format.'
       });
     }
+
+    console.log(`Successfully parsed ${days.length} day(s)`);
 
     // Group by week
     const weeks = groupByWeek(days);
@@ -77,10 +93,15 @@ app.post('/api/upload', upload.single('pdf'), async (req, res) => {
     app.locals.lastParsedWeeks = weeks;
   } catch (error) {
     console.error('Error processing PDF:', error);
-    res.status(500).json({
-      error: 'Failed to process PDF',
-      details: error.message
-    });
+    console.error('Error stack:', error.stack);
+
+    // Ensure we always send a JSON response
+    if (!res.headersSent) {
+      res.status(500).json({
+        error: 'Failed to process PDF',
+        details: error.message
+      });
+    }
   }
 });
 
