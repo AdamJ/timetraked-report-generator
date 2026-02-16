@@ -172,7 +172,7 @@ function extractDays(text) {
         }
 
         // Check for "Daily Summary" section
-        if (nextLine === 'Daily Summary') {
+        if (nextLine === 'Overview') {
           j++;
           // Collect summary lines until we hit the task table or next day
           let summaryLines = [];
@@ -204,7 +204,7 @@ function extractDays(text) {
             if (
               summaryLine &&
               summaryLine !== 'ARCHIVE' &&
-              summaryLine !== 'Daily Summary'
+              summaryLine !== 'Overview'
             ) {
               summaryLines.push(summaryLine);
             }

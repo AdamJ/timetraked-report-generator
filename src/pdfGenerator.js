@@ -32,7 +32,7 @@ export function generatePDF(weeks, options = {}) {
   doc
     .fontSize(24)
     .font('Helvetica-Bold')
-    .text('Weekly Work Summary', { align: 'center' });
+    .text("Adam Jolicoeur's Weekly Work Summary", { align: 'center' });
 
   doc.moveDown(0.5);
 
@@ -40,7 +40,7 @@ export function generatePDF(weeks, options = {}) {
     .fontSize(10)
     .font('Helvetica')
     .text(
-      `Generated on: ${new Date().toLocaleDateString('en-US', {
+      `Generated on ${new Date().toLocaleDateString('en-US', {
         weekday: 'long',
         year: 'numeric',
         month: 'long',
@@ -98,7 +98,7 @@ function addWeekSection(doc, week, index, includeDailySummaries, includeStats) {
   const weeklySummary = generateWeeklySummary(week);
 
   if (weeklySummary.bullets.length > 0 || weeklySummary.paragraph) {
-    doc.fontSize(12).font('Helvetica-Bold').text('Weekly Summary');
+    doc.fontSize(12).font('Helvetica-Bold').text('Summary');
 
     doc.moveDown(0.5);
 
@@ -149,11 +149,13 @@ function addWeekSection(doc, week, index, includeDailySummaries, includeStats) {
   doc.fontSize(10).font('Helvetica');
 
   const statsData = [];
-  statsData.push(`Total Hours: ${week.totalHours.toFixed(2)}h`);
+  statsData.push(`Total Hours: ${week.totalHours.toFixed(2)} hours`);
   if (includeStats.billable)
-    statsData.push(`Billable Hours: ${week.billableHours.toFixed(2)}h`);
+    statsData.push(`Billable Hours: ${week.billableHours.toFixed(2)} hours`);
   if (includeStats.nonBillable)
-    statsData.push(`Non-Billable Hours: ${week.nonBillableHours.toFixed(2)}h`);
+    statsData.push(
+      `Non-Billable Hours: ${week.nonBillableHours.toFixed(2)} hours`
+    );
   if (includeStats.revenue)
     statsData.push(`Revenue: $${week.revenue.toFixed(2)}`);
   statsData.push(`Total Tasks: ${week.totalTasks}`);
@@ -161,7 +163,7 @@ function addWeekSection(doc, week, index, includeDailySummaries, includeStats) {
   if (includeStats.projects && week.projects.length > 0) {
     const projects = includeStats.projectRate
       ? week.projects
-      : week.projects.map(p => p.replace(/\s*\(\$[^)]*\/hr\)/, ''));
+      : week.projects.map(p => p.replace(/\s*\(\$[^)]*\/hour\)/, ''));
     statsData.push(`Projects: ${projects.join(', ')}`);
   }
 
@@ -173,7 +175,10 @@ function addWeekSection(doc, week, index, includeDailySummaries, includeStats) {
 
   // Daily breakdown (optional)
   if (includeDailySummaries) {
-    doc.fontSize(14).font('Helvetica-Bold').text('Daily Breakdown');
+    doc
+      .fontSize(14)
+      .font('Helvetica-Bold')
+      .text(`Daily Breakdown: Week ${index + 1}`);
 
     doc.moveDown(0.5);
   }
@@ -223,7 +228,7 @@ function addDaySection(
 
   if (day.startTime && day.endTime) {
     doc.text(
-      `Time: ${day.startTime} - ${day.endTime} (${day.totalHours.toFixed(2)}h)`
+      `Time: ${day.startTime} - ${day.endTime} (${day.totalHours.toFixed(2)} hours)`
     );
   }
 
@@ -247,11 +252,11 @@ function addDaySection(
   if (includeStats.billable)
     doc
       .font('Helvetica')
-      .text(`  • Billable: ${day.billableHours.toFixed(2)}h`);
+      .text(`  • Billable: ${day.billableHours.toFixed(2)} hours`);
   if (includeStats.nonBillable)
     doc
       .font('Helvetica')
-      .text(`  • Non-Billable: ${day.nonBillableHours.toFixed(2)}h`);
+      .text(`  • Non-Billable: ${day.nonBillableHours.toFixed(2)} hours`);
   if (includeStats.revenue)
     doc.font('Helvetica').text(`  • Revenue: $${day.revenue.toFixed(2)}`);
 
@@ -262,7 +267,7 @@ function addDaySection(
     day.tasks.forEach(task => {
       const projectName = includeStats.projectRate
         ? task.project
-        : task.project.replace(/\s*\(\$[^)]*\/hr\)/, '');
+        : task.project.replace(/\s*\(\$[^)]*\/hour\)/, '');
       const suffix = includeStats.projects ? ` - ${projectName}` : '';
       doc
         .font('Helvetica')
@@ -318,18 +323,20 @@ function addOverallSummary(
 
   const summaryData = [];
   summaryData.push(`Total Weeks: ${weeks.length}`);
-  summaryData.push(`Total Hours: ${totalHours.toFixed(2)}h`);
+  summaryData.push(`Total Hours: ${totalHours.toFixed(2)} hours`);
   if (includeStats.billable)
-    summaryData.push(`Total Billable: ${totalBillable.toFixed(2)}h`);
+    summaryData.push(`Total Billable: ${totalBillable.toFixed(2)} hours`);
   if (includeStats.nonBillable)
-    summaryData.push(`Total Non-Billable: ${totalNonBillable.toFixed(2)}h`);
+    summaryData.push(
+      `Total Non-Billable: ${totalNonBillable.toFixed(2)} hours`
+    );
   if (includeStats.revenue)
     summaryData.push(`Total Revenue: $${totalRevenue.toFixed(2)}`);
   summaryData.push(`Total Tasks: ${totalTasks}`);
 
   if (includeStats.projects && allProjects.size > 0) {
     const projects = Array.from(allProjects).map(p =>
-      includeStats.projectRate ? p : p.replace(/\s*\(\$[^)]*\/hr\)/, '')
+      includeStats.projectRate ? p : p.replace(/\s*\(\$[^)]*\/hour\)/, '')
     );
     summaryData.push(`Projects Worked On: ${projects.join(', ')}`);
   }
@@ -348,7 +355,9 @@ function addOverallSummary(
   doc
     .fontSize(8)
     .font('Helvetica-Oblique')
-    .text('Generated by Weekly Summary Generator', { align: 'center' });
+    .text('Generated for Adam Jolicoeur using the Weekly Summary Generator', {
+      align: 'center'
+    });
 }
 
 /**
