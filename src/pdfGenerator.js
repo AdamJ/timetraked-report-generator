@@ -32,7 +32,7 @@ export function generatePDF(weeks, options = {}) {
   doc
     .fontSize(24)
     .font('Helvetica-Bold')
-    .text("Adam Jolicoeur's Weekly Work Summary", { align: 'center' });
+    .text("Weekly Work Summary", { align: 'center' });
 
   doc.moveDown(0.5);
 
@@ -355,7 +355,7 @@ function addOverallSummary(
   doc
     .fontSize(8)
     .font('Helvetica-Oblique')
-    .text('Generated for Adam Jolicoeur using the Weekly Summary Generator', {
+    .text('Generated using the Timetraked Report Generator', {
       align: 'center'
     });
 }

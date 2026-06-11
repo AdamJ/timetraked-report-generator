@@ -18,7 +18,7 @@ export function generateMarkdown(weeks, options = {}) {
     }
   } = options;
 
-  let markdown = "# Adam Jolicoeur's Weekly Work Summary\n\n";
+  let markdown = "# Weekly Work Summary\n\n";
   markdown += `Generated on: ${new Date().toLocaleDateString('en-US', {
     weekday: 'long',
     year: 'numeric',
@@ -248,7 +248,7 @@ function generateOverallSummary(
 
   section += '\n---\n\n';
   section +=
-    '> Generated for [Adam Jolicoeur](mailto:ajolicoeur@componentassembly.com) using the Weekly Summary Generator\n';
+    '> Generated using the Timetraked Report Generator\n';
 
   return section;
 }

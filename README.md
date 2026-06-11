@@ -2,7 +2,7 @@
 ![Express.js](https://img.shields.io/badge/express.js-%23404d59.svg?style=for-the-badge&logo=express&logoColor=%2361DAFB)
 ![NodeJS](https://img.shields.io/badge/node.js-6DA55F?style=for-the-badge&logo=node.js&logoColor=white)
 
-# Weekly Summary Generator
+# Timetraked Report Generator
 
 A web application that parses time tracking PDFs and generates comprehensive weekly summaries with downloadable markdown and PDF outputs.
 
@@ -85,7 +85,7 @@ The application expects PDFs with the following structure:
 ## Project Structure
 
 ```text
-WeeklySummaryGenerator/
+timetraked-report-generator/
 ├── src/
 │   ├── server.js            # Express server and API routes
 │   ├── pdfParser.js         # PDF parsing and week grouping logic

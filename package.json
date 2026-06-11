@@ -1,5 +1,5 @@
 {
-  "name": "weekly-summary-generator",
+  "name": "timetraked-report-generator",
   "version": "1.0.0",
   "description": "Generate weekly summaries from time tracking PDFs",
   "main": "src/index.js",
